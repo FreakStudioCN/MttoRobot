@@ -1,0 +1,9 @@
+{
+  "name": "mtto-robot",
+  "version": "0.1.3",
+  "description": "Standalone MicroPython biped robot motion and audio test project",
+  "platform": "ESP32-S3 MicroPython",
+  "license": "UNLICENSED",
+  "firmware": "firmware",
+  "library": "firmware/lib/mtto_robot"
+}
