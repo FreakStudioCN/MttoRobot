@@ -23,5 +23,5 @@
 - `repeat >= 1`：重复周期数。
 - `swing_arms=True`：行走关键帧中加入左右交替摆臂。
 
-实测前进参数：`speed=0.7`、`amplitude=1.5`、`repeat=2`。左右转默认幅度为 1.0，以避免超过腿部安全范围。
+实测前进参数：`speed=0.7`、`amplitude=1.5`、`repeat=2`。实测后退参数：`speed=0.5`、`amplitude=1.0`、`repeat=1`。左转方向已在 1.0 下确认，录像使用 `speed=0.5`、`amplitude=1.5`、`repeat=1`，动作更明显；右转仍待实机确认。
 

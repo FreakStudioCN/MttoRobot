@@ -1,6 +1,7 @@
 """MttoRobot MicroPython motion and audio library."""
 
 from .config import SERVO_PROFILES, VERSION
+from .calibration import ServoCalibrator, run_calibration
 from .motion import MttoRobot
 from .servo import Joint, RawServo, ServoController
 
@@ -14,6 +15,8 @@ __all__ = (
     "RawServo",
     "Joint",
     "ServoController",
+    "ServoCalibrator",
+    "run_calibration",
     "SERVO_MAP",
     "VERSION",
 )

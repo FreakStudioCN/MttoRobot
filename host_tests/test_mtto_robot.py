@@ -3,6 +3,7 @@
 import asyncio
 import pathlib
 import sys
+import tempfile
 import types
 
 
@@ -132,9 +133,29 @@ def test_audio_volume_scaling():
     assert _scale_pcm16(source, 0.1) == bytes((100, 0, 156, 255))
 
 
+def test_servo_calibration_persistence():
+    from mtto_robot import ServoCalibrator, ServoController
+
+    with tempfile.TemporaryDirectory() as directory:
+        calibration_path = str(pathlib.Path(directory) / "calibration.json")
+        calibrator = ServoCalibrator(calibration_path=calibration_path)
+        joint = calibrator.select("left_hip")
+        assert calibrator.electrical_center() == 90
+        assert calibrator.jog(-3) == -3.0
+        assert joint.shaft_angle_for(90) == 87.0
+        assert calibrator.save() == calibration_path
+        calibrator.detach_all()
+
+        restored = ServoController(calibration_path=calibration_path)
+        assert restored.get("left_hip").offset == -3.0
+        assert restored.get("right_hip").offset == 0
+        restored.detach_all()
+
+
 if __name__ == "__main__":
     asyncio.run(test_motion())
     test_audio_map()
     test_audio_volume_scaling()
+    test_servo_calibration_persistence()
     print("test_mtto_robot: PASS")
 

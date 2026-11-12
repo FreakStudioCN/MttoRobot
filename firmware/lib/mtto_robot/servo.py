@@ -1,14 +1,56 @@
 """Calibrated six-servo driver for MttoRobot."""
 
+import json
+import os
+
 from machine import Pin, PWM
 
 from .config import (
+    CALIBRATION_FILE,
     SERVO_ALIASES,
     SERVO_FREQUENCY_HZ,
     SERVO_MAX_US,
     SERVO_MIN_US,
     SERVO_PROFILES,
 )
+
+
+def load_offset_overrides(path=CALIBRATION_FILE):
+    """Load persisted ``{joint_name: offset}`` values; missing file is valid."""
+    if not path:
+        return {}
+    try:
+        with open(path, "r") as source:
+            payload = json.load(source)
+        offsets = payload.get("offsets", payload)
+        if not isinstance(offsets, dict):
+            raise ValueError("calibration offsets must be a mapping")
+        return {str(name): float(value) for name, value in offsets.items()}
+    except (OSError, ValueError, TypeError, AttributeError):
+        return {}
+
+
+def save_offset_overrides(offsets, path=CALIBRATION_FILE):
+    """Atomically persist joint offsets and return the written path."""
+    if not path:
+        raise ValueError("calibration path is required")
+    temporary = path + ".tmp"
+    payload = {
+        "version": 1,
+        "offsets": {str(name): float(value) for name, value in offsets.items()},
+    }
+    try:
+        os.remove(temporary)
+    except OSError:
+        pass
+    with open(temporary, "w") as output:
+        json.dump(payload, output)
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+    os.rename(temporary, path)
+    return path
 
 
 class RawServo:
@@ -61,7 +103,7 @@ class Joint:
         logical_angle = float(logical_angle)
         if not self.min_angle <= logical_angle <= self.max_angle:
             raise ValueError(
-                "{} angle {} outside safe range {}..{}".format(
+                "{} angle {} outside configured range {}..{}".format(
                     self.name, logical_angle, self.min_angle, self.max_angle
                 )
             )
@@ -82,11 +124,16 @@ class Joint:
 
 
 class ServoController:
-    def __init__(self, profiles=SERVO_PROFILES):
+    def __init__(self, profiles=SERVO_PROFILES, calibration_path=CALIBRATION_FILE):
         self.joints = []
         self._by_id = {}
         self._by_name = {}
+        offsets = load_offset_overrides(calibration_path)
         for profile in profiles:
+            if profile[1] in offsets:
+                values = list(profile)
+                values[5] = offsets[profile[1]]
+                profile = tuple(values)
             joint = Joint(profile)
             self.joints.append(joint)
             self._by_id[joint.servo_id] = joint
@@ -107,6 +154,9 @@ class ServoController:
 
     def angles(self):
         return {joint.name: joint.commanded_angle() for joint in self.joints}
+
+    def offsets(self):
+        return {joint.name: joint.offset for joint in self.joints}
 
     def detach_all(self):
         for joint in self.joints:

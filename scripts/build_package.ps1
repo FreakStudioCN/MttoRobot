@@ -2,8 +2,8 @@ $ErrorActionPreference = "Stop"
 
 $projectRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $distRoot = Join-Path $projectRoot "dist"
-$packageRoot = Join-Path $distRoot "MttoRobot-0.1.3-internal"
-$zipPath = Join-Path $distRoot "MttoRobot-0.1.3-internal.zip"
+$packageRoot = Join-Path $distRoot "MttoRobot-0.1.6-internal"
+$zipPath = Join-Path $distRoot "MttoRobot-0.1.6-internal.zip"
 
 if (-not $packageRoot.StartsWith($distRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
     throw "Refusing to build outside the project dist directory"

@@ -1,6 +1,6 @@
 """Central hardware and motion configuration for MttoRobot."""
 
-VERSION = "0.1.3"
+VERSION = "0.1.6"
 
 # Servo PWM
 SERVO_FREQUENCY_HZ = 50
@@ -9,16 +9,17 @@ SERVO_MAX_US = 2500
 SERVO_STEP_MS = 20
 SERVO_STARTUP_STAGGER_MS = 150
 MAX_GAIT_AMPLITUDE = 1.5
+CALIBRATION_FILE = "/mtto_servo_calibration.json"
 
 # id, name, position, GPIO, center, offset, direction, safe min, safe max, home
-# Safe ranges reflect the motion envelope exercised on the assembled robot.
+# Full logical range is enabled per the assembled-robot test requirement.
 SERVO_PROFILES = (
-    (1, "left_hip", "左腿旋转关节", 14, 90, 0, 1, 65, 115, 90),
-    (2, "left_ankle", "左脚关节", 12, 90, 0, 1, 72, 108, 90),
-    (3, "right_hip", "右腿旋转关节", 13, 90, 0, 1, 65, 115, 90),
-    (4, "right_ankle", "右脚关节", 11, 90, 0, 1, 72, 108, 90),
-    (5, "left_arm", "左手关节", 9, 90, 0, -1, 72, 108, 108),
-    (6, "right_arm", "右手关节", 15, 90, 0, 1, 72, 108, 108),
+    (1, "left_hip", "左腿旋转关节", 14, 90, 0, 1, 0, 180, 90),
+    (2, "left_ankle", "左脚关节", 12, 90, 0, 1, 0, 180, 90),
+    (3, "right_hip", "右腿旋转关节", 13, 90, 0, 1, 0, 180, 90),
+    (4, "right_ankle", "右脚关节", 11, 90, 0, 1, 0, 180, 90),
+    (5, "left_arm", "左手关节", 9, 90, 0, -1, 0, 180, 108),
+    (6, "right_arm", "右手关节", 15, 90, 0, 1, 0, 180, 108),
 )
 
 SERVO_ALIASES = {
