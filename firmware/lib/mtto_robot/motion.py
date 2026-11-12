@@ -1,6 +1,7 @@
 """Keyframe gait and arm motion controller for MttoRobot."""
 
 import asyncio
+import math
 
 from .config import (
     ARM_DOWN_ANGLE,
@@ -8,12 +9,32 @@ from .config import (
     DEFAULT_GAIT_AMPLITUDE,
     DEFAULT_GAIT_SPEED,
     DEFAULT_TURN_AMPLITUDE,
-    GAIT_SEQUENCES,
+    FIXED_GAIT_FRAMES,
+    FIXED_GAIT_PERIOD_MS,
     MAX_GAIT_AMPLITUDE,
+    OTTO_GAIT_AMPLITUDES,
+    OTTO_GAIT_ENTRY_MS,
+    OTTO_GAIT_FRAMES,
+    OTTO_GAIT_OFFSETS,
+    OTTO_GAIT_PERIOD_MS,
+    OTTO_GAIT_SCALE,
+    SEQUENCE_HOME_MS,
     SERVO_STARTUP_STAGGER_MS,
     SERVO_STEP_MS,
 )
 from .servo import ServoController
+
+
+_WALK_JOINTS = ("left_hip", "right_hip", "left_ankle", "right_ankle")
+
+
+def _cycle_frames(targets, period_ms):
+    ticks = period_ms // SERVO_STEP_MS
+    previous_tick = 0
+    for index, pose in enumerate(targets, 1):
+        end_tick = index * ticks // len(targets)
+        yield pose, (end_tick - previous_tick) * SERVO_STEP_MS, 0
+        previous_tick = end_tick
 
 
 class MttoRobot:
@@ -21,12 +42,6 @@ class MttoRobot:
         self.servos = ServoController()
         self.initialized = False
         self.moving = False
-        self._walk_names = (
-            "left_hip",
-            "left_ankle",
-            "right_hip",
-            "right_ankle",
-        )
 
     async def initialize(self):
         if self.initialized:
@@ -77,11 +92,86 @@ class MttoRobot:
         await self.initialize()
         await self._move({joint.name: 90 for joint in self.servos.joints}, duration_ms)
 
+    async def play_servo_sequence(self, frames, repeat=1):
+        """Play (logical targets, transition_ms, hold_ms) frames and return home once."""
+        await self._play_sequence(frames, repeat)
+
+    async def _play_sequence(self, frames, repeat, entry=None):
+        if self.moving:
+            raise OSError("robot is already moving")
+        if not isinstance(repeat, int) or repeat < 1:
+            raise ValueError("repeat must be a positive integer")
+        prepared = tuple(self._prepare_frame(frame) for frame in frames)
+        if not prepared:
+            raise ValueError("sequence needs at least one frame")
+        if entry is not None:
+            entry = self._prepare_frame(entry)
+
+        self.moving = True
+        try:
+            await self.initialize()
+            if entry is not None:
+                await self._move(entry[0], entry[1])
+            for _ in range(repeat):
+                for targets, transition_ms, hold_ms in prepared:
+                    await self._move(targets, transition_ms)
+                    if hold_ms:
+                        await asyncio.sleep_ms(hold_ms)
+            await self.home(SEQUENCE_HOME_MS)
+        finally:
+            self.moving = False
+
+    def _prepare_frame(self, frame):
+        targets, transition_ms, hold_ms = frame
+        if not isinstance(transition_ms, int) or transition_ms < SERVO_STEP_MS:
+            raise ValueError("transition_ms must be an integer of at least {}".format(
+                SERVO_STEP_MS
+            ))
+        if not isinstance(hold_ms, int) or hold_ms < 0:
+            raise ValueError("hold_ms must be a nonnegative integer")
+        normalized = {}
+        for servo, angle in targets.items():
+            joint = self.servos.get(servo)
+            angle = float(angle)
+            if not (joint.min_angle <= angle <= joint.max_angle
+                    and 0 <= joint.shaft_angle_for(angle) <= 180):
+                raise ValueError("{} target outside its calibrated range".format(joint.name))
+            normalized[joint.name] = angle
+        if not normalized:
+            raise ValueError("frame needs at least one servo target")
+        return normalized, transition_ms, hold_ms
+
+    async def otto_gait(self, action, period_ms=OTTO_GAIT_PERIOD_MS,
+                        repeat=1, scale=OTTO_GAIT_SCALE):
+        """Sample an Otto-style cycle into eight angle transitions."""
+        if action not in OTTO_GAIT_AMPLITUDES:
+            raise ValueError("action must be forward, backward, left or right")
+        if not isinstance(period_ms, int) or period_ms < OTTO_GAIT_FRAMES * SERVO_STEP_MS:
+            raise ValueError("period_ms is too short for eight servo frames")
+        if not 0 < scale <= 1:
+            raise ValueError("scale must be > 0 and <= 1")
+
+        amplitudes = OTTO_GAIT_AMPLITUDES[action]
+        ankle_phase = math.pi / 2 if action == "backward" else -math.pi / 2
+        phases = (0, 0, ankle_phase, ankle_phase)
+        homes = tuple(self.servos.get(name).home_angle for name in _WALK_JOINTS)
+        poses = []
+        for sample in range(OTTO_GAIT_FRAMES):
+            phase = 2 * math.pi * sample / OTTO_GAIT_FRAMES
+            targets = {}
+            for index, name in enumerate(_WALK_JOINTS):
+                delta = amplitudes[index] * math.sin(phase + phases[index])
+                targets[name] = homes[index] + scale * (OTTO_GAIT_OFFSETS[index] + delta)
+            poses.append(targets)
+
+        frames = _cycle_frames(poses[1:] + poses[:1], period_ms)
+        await self._play_sequence(frames, repeat, (poses[0], OTTO_GAIT_ENTRY_MS, 0))
+
     def _targets(self, deltas, amplitude, arm_phase=None):
         targets = {}
-        for name in self._walk_names:
+        for name, delta in deltas.items():
             joint = self.servos.get(name)
-            targets[name] = joint.home_angle + deltas.get(name, 0) * amplitude
+            targets[name] = joint.home_angle + delta * amplitude
         if arm_phase is not None:
             if arm_phase > 0:
                 targets["left_arm"] = ARM_UP_ANGLE
@@ -96,32 +186,25 @@ class MttoRobot:
             raise ValueError("speed must be > 0")
         if not 0 < amplitude <= MAX_GAIT_AMPLITUDE:
             raise ValueError("amplitude must be > 0 and <= {}".format(MAX_GAIT_AMPLITUDE))
-        repeat = int(repeat)
-        if repeat < 1:
-            raise ValueError("repeat must be >= 1")
-        if self.moving:
-            raise OSError("robot is already moving")
-        await self.initialize()
-        self.moving = True
-        try:
-            for _ in range(repeat):
-                for index, frame in enumerate(GAIT_SEQUENCES[action]):
-                    deltas, duration_ms, hold_ms = frame
-                    arm_phase = (1 if index % 2 else -1) if swing_arms else None
-                    await self._move(
-                        self._targets(deltas, amplitude, arm_phase),
-                        max(1, int(duration_ms / speed)),
-                    )
-                    await asyncio.sleep_ms(max(0, int(hold_ms / speed)))
-            await self.home(max(1, int(450 / speed)))
-        except Exception:
-            try:
-                await self.home(300)
-            except Exception:
-                pass
-            raise
-        finally:
-            self.moving = False
+
+        angles = FIXED_GAIT_FRAMES[action]
+        base_amplitude = (DEFAULT_TURN_AMPLITUDE if action in ("left", "right")
+                          else DEFAULT_GAIT_AMPLITUDE)
+        scale = amplitude / base_amplitude
+        period_ms = max(len(angles) * SERVO_STEP_MS,
+                        int(FIXED_GAIT_PERIOD_MS * (DEFAULT_GAIT_SPEED / speed)))
+        initial_deltas = angles[0]
+        entry = self._targets(dict(zip(_WALK_JOINTS, initial_deltas)), scale,
+                              -1 if swing_arms else None)
+        targets = []
+        ordered_deltas = angles[1:] + angles[:1]
+        for index, deltas in enumerate(ordered_deltas):
+            arm_phase = None
+            if swing_arms:
+                arm_phase = -1 if index < len(ordered_deltas) // 2 else 1
+            targets.append(self._targets(dict(zip(_WALK_JOINTS, deltas)), scale, arm_phase))
+        await self._play_sequence(_cycle_frames(targets, period_ms), int(repeat),
+                                  (entry, OTTO_GAIT_ENTRY_MS, 0))
 
     async def forward(self, speed=DEFAULT_GAIT_SPEED, amplitude=DEFAULT_GAIT_AMPLITUDE,
                       repeat=1, swing_arms=False):

@@ -120,6 +120,68 @@ async def test_motion():
     robot.detach_all()
 
 
+async def test_servo_sequences():
+    class TracedRobot(MttoRobot):
+        def __init__(self):
+            super().__init__()
+            self.frames = []
+
+        async def _move(self, targets, duration_ms=400):
+            await super()._move(targets, duration_ms)
+            self.frames.append((self.servos.angles(), duration_ms))
+
+    robot = TracedRobot()
+    try:
+        await robot.play_servo_sequence([({1: 98}, 40, 0), ({"right_hip": 200}, 40, 0)])
+    except ValueError:
+        assert not robot.initialized
+        assert not robot.frames
+    else:
+        raise AssertionError("invalid second frame should prevent all motion")
+
+    await robot.play_servo_sequence([({1: 98}, 40, 0), ({"right_leg": 82}, 60, 0)], repeat=2)
+    assert len(robot.frames) == 5
+    assert robot.frames[1][0]["left_hip"] == 98
+    assert robot.frames[1][0]["right_hip"] == 82
+    assert robot.frames[-1][0]["left_hip"] == 90
+
+    for action, hips, entry_ankles in (
+        ("forward", (120, 120), (65, 55)),
+        ("backward", (120, 120), (125, 115)),
+        ("left", (120, 90), (65, 55)),
+        ("right", (90, 120), (65, 55)),
+    ):
+        robot.frames.clear()
+        await robot.otto_gait(action, period_ms=700, scale=1, repeat=2)
+        assert len(robot.frames) == 18  # one entry, two cycles, one home
+        entry = robot.frames[0][0]
+        assert (entry["left_ankle"], entry["right_ankle"]) == entry_ankles
+        quarter = robot.frames[2][0]
+        assert (quarter["left_hip"], quarter["right_hip"]) == hips
+        assert robot.frames[8][0] == robot.frames[16][0] == entry
+        assert sum(duration for _, duration in robot.frames[1:9]) == 700
+        assert all(robot.frames[-1][0][joint.name] == joint.home_angle
+                   for joint in robot.servos.joints)
+        assert all(not joint._servo._pwm.detached for joint in robot.servos.joints)
+
+    for action, move, amplitude in (
+        ("forward", robot.forward, 1.8),
+        ("backward", robot.backward, 1.8),
+        ("left", robot.turn_left, 1.2),
+        ("right", robot.turn_right, 1.2),
+    ):
+        robot.frames.clear()
+        await robot.otto_gait(action, period_ms=1600, scale=0.72, repeat=2)
+        reference = robot.frames[:]
+        robot.frames.clear()
+        await move(speed=0.7, amplitude=amplitude, repeat=2)
+        assert len(robot.frames) == len(reference) == 18
+        for (actual, elapsed), (expected, expected_elapsed) in zip(robot.frames, reference):
+            assert elapsed == expected_elapsed
+            assert all(abs(actual[name] - expected[name]) < 0.001 for name in expected)
+        assert all(not joint._servo._pwm.detached for joint in robot.servos.joints)
+
+
 def test_audio_map():
     assert AUDIO_ENABLED is True
     assert (MIC_SCK, MIC_WS, MIC_SD) == (21, 18, 8)
@@ -154,6 +216,7 @@ def test_servo_calibration_persistence():
 
 if __name__ == "__main__":
     asyncio.run(test_motion())
+    asyncio.run(test_servo_sequences())
     test_audio_map()
     test_audio_volume_scaling()
     test_servo_calibration_persistence()

@@ -8,7 +8,7 @@ SERVO_MIN_US = 500
 SERVO_MAX_US = 2500
 SERVO_STEP_MS = 20
 SERVO_STARTUP_STAGGER_MS = 150
-MAX_GAIT_AMPLITUDE = 1.5
+MAX_GAIT_AMPLITUDE = 1.8
 CALIBRATION_FILE = "/mtto_servo_calibration.json"
 
 # id, name, position, GPIO, center, offset, direction, safe min, safe max, home
@@ -37,37 +37,71 @@ DEFAULT_GAIT_SPEED = 0.7
 DEFAULT_GAIT_AMPLITUDE = 1.5
 DEFAULT_TURN_AMPLITUDE = 1.0
 
-# (logical angle deltas from home, transition_ms, hold_ms)
+def _gait_cycle(lean, first_hips, second_hips, timings):
+    """Build two half-steps. Unlisted joints hold their commanded angles."""
+    lean_timing, swing_timing, land_timing = timings
+    frames = []
+    for ankle_delta, (left_hip, right_hip) in (
+        (-lean, first_hips),
+        (lean, second_hips),
+    ):
+        frames.extend((
+            ({"left_ankle": ankle_delta, "right_ankle": ankle_delta},) + lean_timing,
+            ({"left_hip": left_hip, "right_hip": right_hip},) + swing_timing,
+            ({"left_ankle": 0, "right_ankle": 0},) + land_timing,
+        ))
+    return tuple(frames)
+
+# Side lean, hip deltas (left/right) for each half-step, then
+# (transition_ms, hold_ms) for lean, swing, and landing.
+_FORWARD_TIMINGS = ((320, 60), (420, 70), (280, 45))
+_OTHER_GAIT_TIMINGS = ((320, 80), (420, 90), (300, 75))
 GAIT_SEQUENCES = {
-    "forward": (
-        ({"left_ankle": -10, "right_ankle": -10}, 220, 60),
-        ({"left_hip": 16, "right_hip": -8}, 320, 80),
-        ({"left_ankle": 10, "right_ankle": 10}, 220, 60),
-        ({"left_hip": -8, "right_hip": 16}, 320, 80),
-        ({}, 280, 100),
-    ),
-    "backward": (
-        ({"left_ankle": -10, "right_ankle": -10}, 220, 60),
-        ({"left_hip": -16, "right_hip": 8}, 320, 80),
-        ({"left_ankle": 10, "right_ankle": 10}, 220, 60),
-        ({"left_hip": 8, "right_hip": -16}, 320, 80),
-        ({}, 280, 100),
-    ),
-    "left": (
-        ({"left_ankle": -12, "right_ankle": -12}, 240, 60),
-        ({"left_hip": -12, "right_hip": 18}, 360, 100),
-        ({"left_ankle": 12, "right_ankle": 12}, 240, 60),
-        ({"left_hip": 6, "right_hip": -8}, 300, 80),
-        ({}, 300, 100),
-    ),
-    "right": (
-        ({"left_ankle": -12, "right_ankle": -12}, 240, 60),
-        ({"left_hip": 18, "right_hip": -12}, 360, 100),
-        ({"left_ankle": 12, "right_ankle": 12}, 240, 60),
-        ({"left_hip": -8, "right_hip": 6}, 300, 80),
-        ({}, 300, 100),
-    ),
+    # Retained as the six-frame baseline for the gait comparison plot.
+    "forward": _gait_cycle(7, (18, -5), (-5, 18), _FORWARD_TIMINGS),
+    "backward": _gait_cycle(10, (-16, 8), (8, -16), _OTHER_GAIT_TIMINGS),
+    "left": _gait_cycle(12, (-12, 18), (6, -8), _OTHER_GAIT_TIMINGS),
+    "right": _gait_cycle(12, (18, -12), (-8, 6), _OTHER_GAIT_TIMINGS),
 }
+
+# Fixed gait reference: 1600 ms/cycle, Otto scale 0.6.
+# Deltas from calibrated home, ordered left hip, right hip, left ankle, right ankle.
+FIXED_GAIT_PERIOD_MS = 1600
+FORWARD_ANGLE_FRAMES = (
+    (0, 0, -15, -21),
+    (12.727922, 12.727922, -9.727922, -15.727922),
+    (18, 18, 3, -3),
+    (12.727922, 12.727922, 15.727922, 9.727922),
+    (0, 0, 21, 15),
+    (-12.727922, -12.727922, 15.727922, 9.727922),
+    (-18, -18, 3, -3),
+    (-12.727922, -12.727922, -9.727922, -15.727922),
+)
+
+# Reuse the calibrated forward samples. Backward shifts only the ankle
+# sequence by half a cycle; turns hold the inactive hip at home.
+_REVERSED_ANKLE_PHASE = FORWARD_ANGLE_FRAMES[4:] + FORWARD_ANGLE_FRAMES[:4]
+FIXED_GAIT_FRAMES = {
+    "forward": FORWARD_ANGLE_FRAMES,
+    "backward": tuple(hips[:2] + ankles[2:]
+                      for hips, ankles in zip(FORWARD_ANGLE_FRAMES, _REVERSED_ANKLE_PHASE)),
+    "left": tuple((lh, 0, la, ra) for lh, _, la, ra in FORWARD_ANGLE_FRAMES),
+    "right": tuple((0, rh, la, ra) for _, rh, la, ra in FORWARD_ANGLE_FRAMES),
+}
+
+# Joint order is left hip, right hip, left ankle, right ankle.
+OTTO_GAIT_AMPLITUDES = {
+    "forward": (30, 30, 30, 30),
+    "backward": (30, 30, 30, 30),
+    "left": (30, 0, 30, 30),
+    "right": (0, 30, 30, 30),
+}
+OTTO_GAIT_OFFSETS = (0, 0, 5, -5)
+OTTO_GAIT_FRAMES = 8
+OTTO_GAIT_PERIOD_MS = 1600
+OTTO_GAIT_SCALE = 0.6
+OTTO_GAIT_ENTRY_MS = 600
+SEQUENCE_HOME_MS = 600
 
 # Audio pin map confirmed from the PCB schematic crop supplied on 2026-11-12.
 # GPIO9/14/12/11/13/15 remain reserved exclusively for servos.
