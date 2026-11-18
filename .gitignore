@@ -5,4 +5,6 @@ artifacts/
 .mpy_cache/
 .vscode/
 .idea/
+/wifi_debug.json
+/firmware/wifi_debug.json
 

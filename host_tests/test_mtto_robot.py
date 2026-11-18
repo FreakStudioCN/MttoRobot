@@ -20,7 +20,7 @@ class FakePin:
 
 
 class FakePWM:
-    def __init__(self, pin, freq=50):
+    def __init__(self, pin, freq=50, duty_u16=0):
         self.pin = pin
         self.freq = freq
         self.last_ns = None
@@ -167,8 +167,6 @@ async def test_servo_sequences():
     for action, move, amplitude in (
         ("forward", robot.forward, 1.8),
         ("backward", robot.backward, 1.8),
-        ("left", robot.turn_left, 1.2),
-        ("right", robot.turn_right, 1.2),
     ):
         robot.frames.clear()
         await robot.otto_gait(action, period_ms=1600, scale=0.72, repeat=2)
@@ -179,6 +177,26 @@ async def test_servo_sequences():
         for (actual, elapsed), (expected, expected_elapsed) in zip(robot.frames, reference):
             assert elapsed == expected_elapsed
             assert all(abs(actual[name] - expected[name]) < 0.001 for name in expected)
+        assert all(not joint._servo._pwm.detached for joint in robot.servos.joints)
+
+    for move, active_hip, fixed_hip in (
+        (robot.turn_left, "right_hip", "left_hip"),
+        (robot.turn_right, "left_hip", "right_hip"),
+    ):
+        robot.frames.clear()
+        await move(speed=0.7, amplitude=1.2, repeat=2)
+        assert len(robot.frames) == 18
+        assert sum(duration for _, duration in robot.frames[1:9]) == 1600
+        assert robot.frames[0][0] == robot.frames[8][0] == robot.frames[16][0]
+        angles = [pose for pose, _ in robot.frames[:-1]]
+        assert all(pose[fixed_hip] == 90 for pose in angles)
+        assert {pose[active_hip] for pose in angles} == {66, 90, 114}
+        for previous, current in zip(angles, angles[1:]):
+            if previous[active_hip] != current[active_hip]:
+                assert all(previous[ankle] == current[ankle] for ankle in
+                           ("left_ankle", "right_ankle"))
+        assert all(robot.frames[-1][0][joint.name] == joint.home_angle
+                   for joint in robot.servos.joints)
         assert all(not joint._servo._pwm.detached for joint in robot.servos.joints)
 
 

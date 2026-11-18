@@ -25,7 +25,7 @@ from .config import (
 from .servo import ServoController
 
 
-_WALK_JOINTS = ("left_hip", "right_hip", "left_ankle", "right_ankle")
+GAIT_JOINTS = ("left_hip", "right_hip", "left_ankle", "right_ankle")
 
 
 def _cycle_frames(targets, period_ms):
@@ -42,6 +42,37 @@ class MttoRobot:
         self.servos = ServoController()
         self.initialized = False
         self.moving = False
+        self._gait_profiles = {}
+
+    def gait_profile(self, action):
+        """Return (frames, period_ms) for an internal gait name."""
+        return self._gait_profiles.get(action, (FIXED_GAIT_FRAMES[action], FIXED_GAIT_PERIOD_MS))
+
+    def set_gait_profile(self, action, frames, period_ms):
+        """Replace an eight-frame profile in RAM after validating every target."""
+        if self.moving:
+            raise ValueError("Robot is moving")
+        defaults = FIXED_GAIT_FRAMES[action]
+        if type(period_ms) is not int or not 800 <= period_ms <= 3000:
+            raise ValueError("period_ms must be an integer from 800 to 3000")
+        if not isinstance(frames, (tuple, list)) or len(frames) != len(defaults):
+            raise ValueError("Provide exactly eight gait frames")
+        normalized = []
+        for frame in frames:
+            if not isinstance(frame, (list, tuple)) or len(frame) != len(GAIT_JOINTS):
+                raise ValueError("Each frame needs four joint offsets")
+            if any(type(value) not in (int, float) or not -28 <= value <= 28 for value in frame):
+                raise ValueError("Each offset must be between -28 and 28 degrees")
+            # Check the calibrated targets at the maximum Wi-Fi amplitude.
+            targets = self._targets(dict(zip(GAIT_JOINTS, frame)), 1.2)
+            self._prepare_frame((targets, SERVO_STEP_MS, 0))
+            normalized.append(tuple(frame))
+        self._gait_profiles[action] = (tuple(normalized), period_ms)
+
+    def reset_gait_profile(self, action):
+        if self.moving:
+            raise ValueError("Robot is moving")
+        self._gait_profiles.pop(action, None)
 
     async def initialize(self):
         if self.initialized:
@@ -154,12 +185,12 @@ class MttoRobot:
         amplitudes = OTTO_GAIT_AMPLITUDES[action]
         ankle_phase = math.pi / 2 if action == "backward" else -math.pi / 2
         phases = (0, 0, ankle_phase, ankle_phase)
-        homes = tuple(self.servos.get(name).home_angle for name in _WALK_JOINTS)
+        homes = tuple(self.servos.get(name).home_angle for name in GAIT_JOINTS)
         poses = []
         for sample in range(OTTO_GAIT_FRAMES):
             phase = 2 * math.pi * sample / OTTO_GAIT_FRAMES
             targets = {}
-            for index, name in enumerate(_WALK_JOINTS):
+            for index, name in enumerate(GAIT_JOINTS):
                 delta = amplitudes[index] * math.sin(phase + phases[index])
                 targets[name] = homes[index] + scale * (OTTO_GAIT_OFFSETS[index] + delta)
             poses.append(targets)
@@ -187,14 +218,14 @@ class MttoRobot:
         if not 0 < amplitude <= MAX_GAIT_AMPLITUDE:
             raise ValueError("amplitude must be > 0 and <= {}".format(MAX_GAIT_AMPLITUDE))
 
-        angles = FIXED_GAIT_FRAMES[action]
+        angles, nominal_period_ms = self.gait_profile(action)
         base_amplitude = (DEFAULT_TURN_AMPLITUDE if action in ("left", "right")
                           else DEFAULT_GAIT_AMPLITUDE)
         scale = amplitude / base_amplitude
         period_ms = max(len(angles) * SERVO_STEP_MS,
-                        int(FIXED_GAIT_PERIOD_MS * (DEFAULT_GAIT_SPEED / speed)))
+                        int(nominal_period_ms * (DEFAULT_GAIT_SPEED / speed)))
         initial_deltas = angles[0]
-        entry = self._targets(dict(zip(_WALK_JOINTS, initial_deltas)), scale,
+        entry = self._targets(dict(zip(GAIT_JOINTS, initial_deltas)), scale,
                               -1 if swing_arms else None)
         targets = []
         ordered_deltas = angles[1:] + angles[:1]
@@ -202,7 +233,7 @@ class MttoRobot:
             arm_phase = None
             if swing_arms:
                 arm_phase = -1 if index < len(ordered_deltas) // 2 else 1
-            targets.append(self._targets(dict(zip(_WALK_JOINTS, deltas)), scale, arm_phase))
+            targets.append(self._targets(dict(zip(GAIT_JOINTS, deltas)), scale, arm_phase))
         await self._play_sequence(_cycle_frames(targets, period_ms), int(repeat),
                                   (entry, OTTO_GAIT_ENTRY_MS, 0))
 

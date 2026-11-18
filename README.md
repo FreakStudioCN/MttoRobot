@@ -10,6 +10,7 @@
 - `forward()`、`backward()`、`turn_left()`、`turn_right()` 使用固定八帧轨迹，复现 Otto 式试跑的关节配合。
 - `play_servo_sequence()` 逐帧执行自定义角度，`otto_gait()` 生成 Otto 式四向步态。参数见 [步态参数表](docs/GAIT_PARAMETERS.md#otto-式步态与自定义序列)。
 - 左右手独立动作、双臂动作、交替摆臂和边走边摆臂。
+- 可选 Wi-Fi 动作与步态调参接口，详见 [Wi-Fi 动作调试](docs/WIFI_DEBUG.md)。
 - 可配置 I2S 麦克风、扬声器、录音和录音回放测试。
 - 每项功能均有独立设备测试脚本。
 

@@ -1,0 +1,6 @@
+{
+  "ssid": "your-device-hotspot",
+  "password": "your-hotspot-password",
+  "token": "replace-with-a-random-token",
+  "port": 8080
+}

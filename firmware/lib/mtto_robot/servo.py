@@ -57,7 +57,7 @@ class RawServo:
     def __init__(self, pin):
         self.pin = int(pin)
         self._angle = None
-        self._pwm = PWM(Pin(self.pin, Pin.OUT), freq=SERVO_FREQUENCY_HZ)
+        self._pwm = PWM(Pin(self.pin, Pin.OUT), freq=SERVO_FREQUENCY_HZ, duty_u16=0)
 
     @staticmethod
     def angle_to_us(angle):

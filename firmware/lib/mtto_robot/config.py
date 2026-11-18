@@ -64,7 +64,7 @@ GAIT_SEQUENCES = {
     "right": _gait_cycle(12, (18, -12), (-8, 6), _OTHER_GAIT_TIMINGS),
 }
 
-# Fixed gait reference: 1600 ms/cycle, Otto scale 0.6.
+# Fixed gait reference: 1600 ms/cycle.
 # Deltas from calibrated home, ordered left hip, right hip, left ankle, right ankle.
 FIXED_GAIT_PERIOD_MS = 1600
 FORWARD_ANGLE_FRAMES = (
@@ -78,15 +78,42 @@ FORWARD_ANGLE_FRAMES = (
     (-12.727922, -12.727922, -9.727922, -15.727922),
 )
 
-# Reuse the calibrated forward samples. Backward shifts only the ankle
-# sequence by half a cycle; turns hold the inactive hip at home.
+# Backward shifts only the ankle sequence by half a cycle.
 _REVERSED_ANKLE_PHASE = FORWARD_ANGLE_FRAMES[4:] + FORWARD_ANGLE_FRAMES[:4]
+
+# During a turn, change the active hip only once the ankles have reached
+# their side-lean targets. Hold the hip while the ankles transfer weight.
+_TURN_HIP_DELTAS = (0, 20, 20, 20, 0, -20, -20, -20)
+_LEFT_TURN_ANKLE_DELTAS = (
+    (-15, -21),
+    (-15, -21),
+    (3, -3),
+    (21, 15),
+    (21, 15),
+    (21, 15),
+    (3, -3),
+    (-15, -21),
+)
+# Mirrored ankle timing with a 5% reduction of the ankle swing, retaining
+# the +3/-3 degree offsets. Directions are relative to the robot's body.
+_RIGHT_TURN_ANKLE_DELTAS = (
+    (20.1, 14.1),
+    (20.1, 14.1),
+    (3, -3),
+    (-14.1, -20.1),
+    (-14.1, -20.1),
+    (-14.1, -20.1),
+    (3, -3),
+    (20.1, 14.1),
+)
 FIXED_GAIT_FRAMES = {
     "forward": FORWARD_ANGLE_FRAMES,
     "backward": tuple(hips[:2] + ankles[2:]
                       for hips, ankles in zip(FORWARD_ANGLE_FRAMES, _REVERSED_ANKLE_PHASE)),
-    "left": tuple((lh, 0, la, ra) for lh, _, la, ra in FORWARD_ANGLE_FRAMES),
-    "right": tuple((0, rh, la, ra) for _, rh, la, ra in FORWARD_ANGLE_FRAMES),
+    "left": tuple((0, hip) + ankles
+                  for hip, ankles in zip(_TURN_HIP_DELTAS, _LEFT_TURN_ANKLE_DELTAS)),
+    "right": tuple((hip, 0) + ankles
+                   for hip, ankles in zip(_TURN_HIP_DELTAS, _RIGHT_TURN_ANKLE_DELTAS)),
 }
 
 # Joint order is left hip, right hip, left ankle, right ankle.
