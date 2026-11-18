@@ -35,7 +35,7 @@ def load_settings(path=SETTINGS_PATH):
         with open(path) as source:
             settings = json.load(source)
     except OSError as error:
-        if error.args[0] == 2:  # ENOENT: use the ordinary startup path.
+        if error.args[0] == 2:  # ENOENT: keep the ordinary boot demo.
             return None
         raise
 
