@@ -18,14 +18,19 @@
 
 所有请求都带 `Authorization: Bearer <token>`。接口使用普通 HTTP，适合这台设备的受控热点。
 
+在 MttoRobot 项目根目录打开 PowerShell，先设置机器人地址和本机配置路径，再读取状态。这组变量也用于本文后面的复现命令。
+
 ```powershell
 $robotUrl = 'http://192.168.137.123:8080'  # 改成串口显示的地址
-$robotToken = (Get-Content -Raw firmware/wifi_debug.json | ConvertFrom-Json).token
+$robotConfig = (Resolve-Path 'firmware/wifi_debug.json').Path
+$robotToken = (Get-Content -Raw $robotConfig | ConvertFrom-Json).token
 $robotHeaders = @{ Authorization = "Bearer $robotToken" }
 
 # 读状态。角度为舵机指令，不是传感器实测。
 Invoke-RestMethod -Uri "$robotUrl/status" -Headers $robotHeaders
+```
 
+```powershell
 # 前进一轮，同时交替摆臂。
 Invoke-RestMethod -Method Post -Uri "$robotUrl/action" -Headers $robotHeaders `
     -ContentType 'application/json' `
@@ -65,16 +70,44 @@ Invoke-RestMethod -Method Post -Uri "$robotUrl/tuning" -Headers $robotHeaders `
 
 [联动转向预设](demo-turn-profiles.json)保存了 2026-11-18 双设备演示使用的左右转完整八帧，名义周期均为 1600 ms。左转沿用固件默认序列，右转保留脚踝目标并将左髋摆动反相。录像中两次转向均用 `speed=0.65`、`amplitude=0.9`、`repeat=1`，关闭摆臂。
 
-机器人连接且处于 `idle` 后，在 MttoRobot 项目目录执行。以下命令复用上文的 `$robotUrl` 和 `$robotHeaders`，只更新步态参数。
+1. 重启后连接机器人，在 MttoRobot 项目根目录按「调试指令」设置 `$robotUrl`、`$robotConfig` 和 `$robotHeaders`。从 `GET /status` 确认机器人处于 `idle`。
+2. 执行以下命令加载两组预设，再读回两组周期和全部八帧。加载只更新步态参数。
 
 ```powershell
 $profiles = Get-Content -Raw docs/demo-turn-profiles.json | ConvertFrom-Json
 foreach ($profile in $profiles) {
-    Invoke-RestMethod -Method Post -Uri "$robotUrl/tuning" -Headers $robotHeaders `
-        -ContentType 'application/json' -Body (ConvertTo-Json -InputObject $profile -Depth 4 -Compress)
+    $body = ConvertTo-Json -InputObject $profile -Depth 4 -Compress
+    $null = Invoke-RestMethod -Method Post -Uri "$robotUrl/tuning" -Headers $robotHeaders `
+        -ContentType 'application/json' -Body $body -ErrorAction Stop
 }
-(Invoke-RestMethod -Uri "$robotUrl/tuning" -Headers $robotHeaders).profiles |
-    Select-Object turn_left, turn_right | ConvertTo-Json -Depth 6
+$loaded = (Invoke-RestMethod -Uri "$robotUrl/tuning" -Headers $robotHeaders -ErrorAction Stop).profiles
+foreach ($profile in $profiles) {
+    $current = $loaded.($profile.action)
+    $actualFrames = ConvertTo-Json -InputObject $current.frames -Depth 4 -Compress
+    $expectedFrames = ConvertTo-Json -InputObject $profile.frames -Depth 4 -Compress
+    if ($current.period_ms -ne $profile.period_ms -or $actualFrames -ne $expectedFrames) {
+        throw "Preset readback differs for $($profile.action)"
+    }
+    Write-Host "$($profile.action) verified"
+}
 ```
 
-读回确认帧 1 的右髋（左转）为 `20°`，左髋（右转）为 `-20°`。板端重启后按相同步骤加载预设。每台机器的物理中位偏移仍由该机的舵机校准配置决定。
+3. 读回成功后，如 `GET /status` 中 `initialized=false`，将机器人放稳，执行一次 `home` 初始化舵机，再查询状态直至 `initialized=true`、`state=idle`。
+
+```powershell
+Invoke-RestMethod -Method Post -Uri "$robotUrl/action" -Headers $robotHeaders `
+    -ContentType 'application/json' -Body '{"action":"home"}'
+Invoke-RestMethod -Uri "$robotUrl/status" -Headers $robotHeaders
+```
+
+4. 单独复现时，通过 `POST /action` 运行一次右转。左转将 `action` 改成 `turn_left`，等当前动作回到 `idle` 后再发送下一条。
+
+```powershell
+Invoke-RestMethod -Method Post -Uri "$robotUrl/action" -Headers $robotHeaders `
+    -ContentType 'application/json' `
+    -Body '{"action":"turn_right","speed":0.65,"amplitude":0.9,"repeat":1,"swing_arms":false}'
+```
+
+从机械臂仓库复现双设备录制时，使用同一机器人地址和本机配置文件启动串口会话，再输入 `:dynamic`。 [双设备动态演示](https://github.com/FreakStudioCN/micropython-robot-arm/blob/main/docs/quick-scan.md#双设备动态演示)
+
+每台机器的物理中位偏移由该机的舵机校准配置决定。板端重启后重复上述加载步骤。
