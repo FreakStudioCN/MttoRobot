@@ -20,7 +20,13 @@ def load_offset_overrides(path=CALIBRATION_FILE):
     if not path:
         return {}
     try:
-        with open(path, "r") as source:
+        try:
+            source = open(path, "r")
+        except OSError as exc:
+            if exc.args[0] != 2:
+                raise
+            source = open(path + ".bak", "r")
+        with source:
             payload = json.load(source)
         offsets = payload.get("offsets", payload)
         if not isinstance(offsets, dict):
@@ -31,7 +37,7 @@ def load_offset_overrides(path=CALIBRATION_FILE):
 
 
 def save_offset_overrides(offsets, path=CALIBRATION_FILE):
-    """Atomically persist joint offsets and return the written path."""
+    """Keep the previous offsets available until the new file is in place."""
     if not path:
         raise ValueError("calibration path is required")
     temporary = path + ".tmp"
@@ -45,11 +51,17 @@ def save_offset_overrides(offsets, path=CALIBRATION_FILE):
         pass
     with open(temporary, "w") as output:
         json.dump(payload, output)
+    backup = path + ".bak"
     try:
-        os.remove(path)
+        os.rename(path, backup)
+    except OSError as exc:
+        if exc.args[0] != 2:
+            raise
+    os.rename(temporary, path)
+    try:
+        os.remove(backup)
     except OSError:
         pass
-    os.rename(temporary, path)
     return path
 
 

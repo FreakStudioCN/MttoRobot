@@ -101,27 +101,23 @@ class MttoRobot:
     async def set_servo(self, servo, angle, speed=1.0):
         if speed <= 0:
             raise ValueError("speed must be > 0")
-        await self.initialize()
-        joint = self.servos.get(servo)
-        await self._move({joint.name: angle}, max(1, int(500 / speed)))
+        await self.pose({servo: angle}, max(SERVO_STEP_MS, int(500 / speed)))
 
     async def pose(self, targets, duration_ms=500):
+        if type(duration_ms) is int and 0 < duration_ms < SERVO_STEP_MS:
+            duration_ms = SERVO_STEP_MS
+        normalized, duration_ms, _ = self._prepare_frame((targets, duration_ms, 0))
         await self.initialize()
-        normalized = {}
-        for servo, angle in targets.items():
-            normalized[self.servos.get(servo).name] = angle
         await self._move(normalized, duration_ms)
 
     async def home(self, duration_ms=800):
-        await self.initialize()
-        await self._move(
+        await self.pose(
             {joint.name: joint.home_angle for joint in self.servos.joints},
             duration_ms,
         )
 
     async def center_all(self, duration_ms=800):
-        await self.initialize()
-        await self._move({joint.name: 90 for joint in self.servos.joints}, duration_ms)
+        await self.pose({joint.name: 90 for joint in self.servos.joints}, duration_ms)
 
     async def play_servo_sequence(self, frames, repeat=1):
         """Play (logical targets, transition_ms, hold_ms) frames and return home once."""
