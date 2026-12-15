@@ -141,15 +141,19 @@ class ServoController:
         self._by_id = {}
         self._by_name = {}
         offsets = load_offset_overrides(calibration_path)
-        for profile in profiles:
-            if profile[1] in offsets:
-                values = list(profile)
-                values[5] = offsets[profile[1]]
-                profile = tuple(values)
-            joint = Joint(profile)
-            self.joints.append(joint)
-            self._by_id[joint.servo_id] = joint
-            self._by_name[joint.name] = joint
+        try:
+            for profile in profiles:
+                if profile[1] in offsets:
+                    values = list(profile)
+                    values[5] = offsets[profile[1]]
+                    profile = tuple(values)
+                joint = Joint(profile)
+                self.joints.append(joint)
+                self._by_id[joint.servo_id] = joint
+                self._by_name[joint.name] = joint
+        except BaseException:
+            self.detach_all()
+            raise
 
     def get(self, servo):
         if isinstance(servo, int):
