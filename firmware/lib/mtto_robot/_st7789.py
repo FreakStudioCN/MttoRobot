@@ -32,12 +32,14 @@ class ST7789:
 
     def _write(self, command, data=None):
         self.cs.value(0)
-        self.dc.value(0)
-        self.spi.write(bytes((command,)))
-        if data is not None:
-            self.dc.value(1)
-            self.spi.write(data)
-        self.cs.value(1)
+        try:
+            self.dc.value(0)
+            self.spi.write(bytes((command,)))
+            if data is not None:
+                self.dc.value(1)
+                self.spi.write(data)
+        finally:
+            self.cs.value(1)
 
     def _init_panel(self):
         self._write(0x01)  # software reset
@@ -69,10 +71,12 @@ class ST7789:
         pixel = bytes((color >> 8, color & 255))
         row = pixel * width
         self.cs.value(0)
-        self.dc.value(1)
-        for _ in range(height):
-            self.spi.write(row)
-        self.cs.value(1)
+        try:
+            self.dc.value(1)
+            for _ in range(height):
+                self.spi.write(row)
+        finally:
+            self.cs.value(1)
 
     def fill(self, color):
         self.fill_rect(0, 0, self.width, self.height, color)
@@ -85,9 +89,11 @@ class ST7789:
             raise ValueError("RGB565 data length does not match dimensions")
         self._window(x, y, x + width - 1, y + height - 1)
         self.cs.value(0)
-        self.dc.value(1)
-        self.spi.write(data)
-        self.cs.value(1)
+        try:
+            self.dc.value(1)
+            self.spi.write(data)
+        finally:
+            self.cs.value(1)
 
     def fill_circle(self, center_x, center_y, radius, color):
         radius2 = radius * radius
