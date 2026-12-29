@@ -1,0 +1,29 @@
+{
+  "verified_utc": "2026-11-18T03:42:38.088998+00:00",
+  "files": [
+    {
+      "file": "vision.mkv",
+      "frames": 466,
+      "duration": 46.519999980926514,
+      "width": 1280,
+      "height": 720,
+      "observed_fps": 10.017196908664292,
+      "decode_ok": true,
+      "decode_errors": ""
+    },
+    {
+      "file": "quick-scan.mp4",
+      "frames": 466,
+      "duration": 46.4,
+      "width": 1280,
+      "height": 720,
+      "observed_fps": 10.043103448275863,
+      "decode_ok": true,
+      "decode_errors": ""
+    }
+  ],
+  "events": 39,
+  "events_within_session": true,
+  "external_pending": false,
+  "sync_limits": "Software receipt timing. USB exposure and network latency are uncalibrated. External files require a measured offset."
+}

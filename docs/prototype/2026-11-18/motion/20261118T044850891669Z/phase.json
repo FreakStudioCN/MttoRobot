@@ -1,0 +1,1 @@
+{"label": "第一轮 · 同步起拍与低位步态 · 回扫与右转", "command": "G1 X0 Y164 Z120 F7  +  turn_right", "moving": true}

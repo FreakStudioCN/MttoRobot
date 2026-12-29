@@ -1,0 +1,30 @@
+{
+  "state": "stopped",
+  "phases": [
+    {
+      "label": "横扫与左转",
+      "arm": "G1 X17 Y164 Z120 F7",
+      "target": [
+        17,
+        164,
+        120
+      ],
+      "biped": "turn_left",
+      "started": 1794977335.8716567,
+      "ended": 1794977342.1899588
+    }
+  ],
+  "keyframes": [
+    {
+      "view": "左侧起拍位",
+      "path": "01-key.jpg",
+      "command": "G1 X-10 Y164 Z120 F7"
+    },
+    {
+      "view": "横扫与左转",
+      "path": "02-key.jpg",
+      "command": "G1 X17 Y164 Z120 F7"
+    }
+  ],
+  "error": "<urlopen error timed out>"
+}

@@ -1,0 +1,247 @@
+{
+  "state": "complete",
+  "phases": [
+    {
+      "label": "抬升观察",
+      "arm": "G1 X0 Y164 Z130 F7",
+      "target": [
+        0,
+        164,
+        130
+      ],
+      "biped": null,
+      "started": 1794975819.5452573,
+      "ended": 1794975822.6113925
+    },
+    {
+      "label": "下降观察",
+      "arm": "G1 X0 Y164 Z85 F7",
+      "target": [
+        0,
+        164,
+        85
+      ],
+      "biped": null,
+      "started": 1794975822.9926207,
+      "ended": 1794975830.3574355
+    },
+    {
+      "label": "低位全身",
+      "arm": "G1 X0 Y164 Z70 F5",
+      "target": [
+        0,
+        164,
+        70
+      ],
+      "biped": null,
+      "started": 1794975830.738618,
+      "ended": 1794975835.27146
+    },
+    {
+      "label": "交替摆臂",
+      "biped": "swing_arms",
+      "started": 1794975835.652623,
+      "ended": 1794975839.2714844
+    },
+    {
+      "label": "前进加摆臂",
+      "biped": "forward",
+      "started": 1794975839.2717822,
+      "ended": 1794975845.1490593
+    },
+    {
+      "label": "低位回升",
+      "arm": "G1 X0 Y164 Z85 F5",
+      "target": [
+        0,
+        164,
+        85
+      ],
+      "biped": null,
+      "started": 1794975845.1494055,
+      "ended": 1794975849.7088077
+    },
+    {
+      "label": "正面",
+      "arm": "G1 X0 Y164 Z120 F7",
+      "target": [
+        0,
+        164,
+        120
+      ],
+      "biped": null,
+      "started": 1794975850.089702,
+      "ended": 1794975856.0059304
+    },
+    {
+      "label": "镜头前移",
+      "arm": "G1 X0 Y174 Z120 F5",
+      "target": [
+        0,
+        174,
+        120
+      ],
+      "biped": null,
+      "started": 1794975856.3865006,
+      "ended": 1794975860.1166122
+    },
+    {
+      "label": "双臂抬起",
+      "biped": "arms_up",
+      "started": 1794975860.4974873,
+      "ended": 1794975862.6361222
+    },
+    {
+      "label": "双臂放下",
+      "biped": "arms_down",
+      "started": 1794975862.6367474,
+      "ended": 1794975864.4886754
+    },
+    {
+      "label": "镜头后移",
+      "arm": "G1 X0 Y169 Z120 F5",
+      "target": [
+        0,
+        169,
+        120
+      ],
+      "biped": null,
+      "started": 1794975864.4890437,
+      "ended": 1794975867.0882885
+    },
+    {
+      "label": "正面",
+      "arm": "G1 X0 Y164 Z120 F5",
+      "target": [
+        0,
+        164,
+        120
+      ],
+      "biped": null,
+      "started": 1794975867.4688451,
+      "ended": 1794975870.1257875
+    },
+    {
+      "label": "左斜视",
+      "arm": "G1 X-10 Y164 Z120 F7",
+      "target": [
+        -10,
+        164,
+        120
+      ],
+      "biped": null,
+      "started": 1794975870.507071,
+      "ended": 1794975873.5880222
+    },
+    {
+      "label": "右斜视",
+      "arm": "G1 X17 Y164 Z120 F7",
+      "target": [
+        17,
+        164,
+        120
+      ],
+      "biped": "turn_left",
+      "started": 1794975873.9689627,
+      "ended": 1794975880.15356
+    },
+    {
+      "label": "回到正面",
+      "arm": "G1 X0 Y164 Z120 F7",
+      "target": [
+        0,
+        164,
+        120
+      ],
+      "biped": "turn_right",
+      "started": 1794975880.53416,
+      "ended": 1794975886.6752646
+    }
+  ],
+  "keyframes": [
+    {
+      "view": "起始正面",
+      "path": "01-key.jpg",
+      "command": "G4 S0"
+    },
+    {
+      "view": "抬升观察",
+      "path": "02-key.jpg",
+      "command": "G1 X0 Y164 Z130 F7"
+    },
+    {
+      "view": "下降观察",
+      "path": "03-key.jpg",
+      "command": "G1 X0 Y164 Z85 F7"
+    },
+    {
+      "view": "低位全身",
+      "path": "04-key.jpg",
+      "command": "G1 X0 Y164 Z70 F5"
+    },
+    {
+      "view": "交替摆臂",
+      "path": "05-key.jpg",
+      "command": "swing_arms"
+    },
+    {
+      "view": "前进加摆臂",
+      "path": "06-key.jpg",
+      "command": "forward"
+    },
+    {
+      "view": "低位回升",
+      "path": "07-key.jpg",
+      "command": "G1 X0 Y164 Z85 F5"
+    },
+    {
+      "view": "正面",
+      "path": "08-key.jpg",
+      "command": "G1 X0 Y164 Z120 F7"
+    },
+    {
+      "view": "镜头前移",
+      "path": "09-key.jpg",
+      "command": "G1 X0 Y174 Z120 F5"
+    },
+    {
+      "view": "双臂抬起",
+      "path": "10-key.jpg",
+      "command": "arms_up"
+    },
+    {
+      "view": "双臂放下",
+      "path": "11-key.jpg",
+      "command": "arms_down"
+    },
+    {
+      "view": "镜头后移",
+      "path": "12-key.jpg",
+      "command": "G1 X0 Y169 Z120 F5"
+    },
+    {
+      "view": "正面",
+      "path": "13-key.jpg",
+      "command": "G1 X0 Y164 Z120 F5"
+    },
+    {
+      "view": "左斜视",
+      "path": "14-key.jpg",
+      "command": "G1 X-10 Y164 Z120 F7"
+    },
+    {
+      "view": "右斜视",
+      "path": "15-key.jpg",
+      "command": "G1 X17 Y164 Z120 F7"
+    },
+    {
+      "view": "回到正面",
+      "path": "16-key.jpg",
+      "command": "G1 X0 Y164 Z120 F7"
+    }
+  ],
+  "sync": {
+    "common_start_utc": 1794975818.9,
+    "seconds": 69.22
+  }
+}
